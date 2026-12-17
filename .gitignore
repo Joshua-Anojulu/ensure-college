@@ -34,9 +34,19 @@ Desktop.ini
 
 # Local agent/session artifacts (not part of the app)
 AGENT_HANDOFF.md
-.claude/
 .codex/
 .agents/
+
+# Claude Code: the shared config IS committed (.claude/settings.json, hooks, agents,
+# skills), because cloud sessions and scheduled tasks start from a fresh clone and read
+# nothing from a home directory. Only per-machine and per-session files stay local.
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+!.claude/agents/
+!.claude/skills/
+!.claude/rules/
+CLAUDE.local.md
 
 # graphify knowledge-graph output (local)
 graphify-out/
