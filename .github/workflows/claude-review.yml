@@ -1,0 +1,52 @@
+name: Claude review
+
+# An independent review of each pull request by a session that did not write the change.
+# INERT until a CLAUDE_CODE_OAUTH_TOKEN repository secret exists: without it the job prints
+# a notice and passes. To switch it on:
+#   1. Install the Claude GitHub App on this repository: https://github.com/apps/claude
+#   2. On your own machine run `claude setup-token`, then add the token as the repository
+#      secret CLAUDE_CODE_OAUTH_TOKEN (Settings > Secrets and variables > Actions).
+# Runs draw on the Claude subscription that minted the token. One review per pull request
+# (opened, reopened, or marked ready); pushes to an open pull request do not re-trigger it.
+
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Review the pull request
+    # Skip drafts and forks. GitHub withholds secrets from fork pull requests anyway.
+    if: >-
+      github.event.pull_request.draft == false &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+      id-token: write
+    env:
+      HAS_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' }}
+    steps:
+      - name: Explain why nothing ran
+        if: env.HAS_TOKEN != 'true'
+        run: echo "::notice::CLAUDE_CODE_OAUTH_TOKEN is not set, so no review ran. See the comment at the top of this workflow."
+
+      - uses: actions/checkout@v4
+        if: env.HAS_TOKEN == 'true'
+        with:
+          fetch-depth: 1
+
+      - uses: anthropics/claude-code-action@v1
+        if: env.HAS_TOKEN == 'true'
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          plugin_marketplaces: "https://github.com/anthropics/claude-plugins-official.git"
+          plugins: "code-review@claude-plugins-official"
+          prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
+          claude_args: '--allowedTools "mcp__github_inline_comment__create_inline_comment" --max-turns 30 --model claude-sonnet-5-5'

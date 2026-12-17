@@ -1,0 +1,16 @@
+# Keeps the pinned GitHub Actions current: at most one grouped pull request a month.
+#
+# Python dependencies are deliberately not listed. requirements.txt uses version ranges
+# with no lockfile, so Dependabot would only speak up for major versions, and every deploy
+# already installs the newest release inside each range without review. Fixing that means
+# adopting a lockfile, which is a decision for a plan, not for this file.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      actions:
+        patterns: ["*"]

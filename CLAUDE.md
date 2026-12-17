@@ -57,14 +57,17 @@ These are the ways this project has actually been broken before. A plan that vio
 
 ```bash
 # dev server — 8099 is canonical; local Google OAuth expects it
-.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8099
+.venv/Scripts/python.exe -m uvicorn app.main:app --reload --port 8099   # Windows
+.venv/bin/python -m uvicorn app.main:app --reload --port 8099           # macOS, Linux
 
 # proof: BOTH suites. This is what counts as verification.
-python -m pytest tests/ --ignore=tests/e2e -v   # 369 request tests, externals mocked
-python -m pytest tests/e2e                      # 39 browser tests (Playwright, ~2 min)
+bash scripts/proof.sh          # request suite + dataset validation
+bash scripts/proof.sh --e2e    # the above, then the browser suite (Playwright)
 
-# dataset integrity — exits non-zero on structural errors
-python scripts/validate_dataset.py
+# what the proof runs, if you need one piece on its own
+python -m pytest tests/ --ignore=tests/e2e -v   # request tests, externals mocked
+python -m pytest tests/e2e                      # browser tests (Playwright)
+python scripts/validate_dataset.py              # exits non-zero on structural errors
 ```
 
 **Any change to the frontend must be proven in the browser suite, not just the
@@ -72,6 +75,16 @@ request suite.** The request tests cannot see a dead event listener, a stranded
 scroll, a hidden-but-laid-out tooltip, or a WebGL page that never paints; the
 E2E suite has already caught all of those. Add a test to `tests/e2e/` for every
 UI bug you fix.
+
+## Rails (enforced by the harness, not requested)
+
+`.claude/settings.json` is committed, so these hold in local sessions, cloud sessions and the scheduled task alike:
+
+- **A turn cannot end on unproven code.** The Stop hook blocks until `scripts/proof.sh` has been run on the exact tree the session produced, and asks for `--e2e` when frontend files changed. A failing proof blocks once, then surfaces as a `PROOF FAILED` notice. Design and limits: `docs/2026-12-17-agent-harness-rails.md`.
+- **Deny rules** stop an agent from reading `.env` and from pushing to `main` in the common forms. They are a second layer; the real control on `main` is a GitHub branch rule.
+- **`reviewer`** (`.claude/agents/reviewer.md`) is a read-only subagent for a same-model check of a plan or a diff. It is not a substitute for the cross-model review.
+
+**In a cloud session** the plan-hardening skills and Codex are not available unless they have been added to the claude.ai account and the cloud environment; a cloud session reads nothing from `~/.claude`. Do not pretend the chain ran. Write the plan to `docs/`, have `reviewer` attack it, label the result `same-model review`, and leave anything on the "Never skip it for" list for a session where `/codex-review` can run, unless the user says otherwise.
 
 ## Git
 
